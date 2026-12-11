@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "uuid": "46e84829-dab1-4474-aef3-0cfd8e479756",
+  "id": "tribo-os--46e84829dab14474aef30cfd8e479756",
+  "nome": "Terminal",
+  "versao": "0.1.0",
+  "categoria": "Sistema",
+  "descricao": "Terminal web do Tribo OS com suporte a sessões tmux.",
+  "licenca": "BSD-2-Clause",
+  "entrada": "index.html",
+  "modulo": null,
+  "servicos": [
+    "shell.terminal"
+  ],
+  "dependencias": [],
+  "permissoes": [
+    "shell.execute"
+  ],
+  "tipo": "sistema"
+}

@@ -1,0 +1,7 @@
+{
+  "nome": "Terminal",
+  "versao": "0.1.0",
+  "categoria": "Sistema",
+  "descricao": "Terminal web do Tribo OS com suporte a sessões tmux.",
+  "licenca": "BSD-2-Clause"
+}
