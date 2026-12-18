@@ -81,8 +81,10 @@ function applyTheme(theme) {
 term.open(el('screen'));
 let ws, token, editor;
 const histories = new Map();
-let history = [];
-let position = 0;
+let history = (window.TerminalCommandIntel?.getHistory() || []).map(h => h.cmd).reverse();
+let position = history.length;
+let lastExecutedCmd = '';
+const ptyDecoder = new TextDecoder('utf-8', { fatal: false });
 let atPrompt = false;   // o shell aguarda um comando e o editor está sobre o cursor
 let typeahead = '';     // teclas digitadas no xterm desde o último Enter
 let lineHeightPx = 0;
@@ -168,6 +170,7 @@ el('screen').addEventListener('mouseup', () => { if (atPrompt && editor && !term
 
 const projectContext=new URLSearchParams(location.search).get('project');
 const tabStorage=projectContext?'terminal.project.'+projectContext:'terminal';
+const codeFolders = new Map(JSON.parse(localStorage.getItem(tabStorage+'.folders') || '[]'));
 const sessions = new Set(JSON.parse(localStorage.getItem(tabStorage+'.sessions') || '["principal"]'));
 let active = localStorage.getItem(tabStorage+'.active') || 'principal';
 if (!sessions.has(active)) active = sessions.values().next().value || 'principal';
@@ -193,6 +196,7 @@ function renderTabs() {
     close.setAttribute('aria-label', TerminalI18n.t('Fechar aba') + ' ' + name);
     close.title = TerminalI18n.t('Fechar aba (a sessão tmux permanece)');
     close.onclick = () => {
+      codeFolders.delete(name);
       sessions.delete(name);
       drafts.delete(name);
       if (!sessions.size) sessions.add('principal');
@@ -205,6 +209,7 @@ function renderTabs() {
   }));
 }
 function saveTabs() {
+  localStorage.setItem(tabStorage+'.folders',JSON.stringify([...codeFolders]));
   localStorage.setItem(tabStorage+'.sessions', JSON.stringify([...sessions]));
   localStorage.setItem(tabStorage+'.active', active);
 }
@@ -239,7 +244,10 @@ function connect(name = active, force = false, retry = true) {
   el('state').className = '';
   connectionState='connecting';lastStatus=null;renderConnection();
   if (!token) return;
-  const socket = new WebSocket('ws://'+location.host+'/terminal-ws/'+encodeURIComponent(name)+(projectContext?'?'+new URLSearchParams({project:projectContext}):''));
+  const params = new URLSearchParams();
+  if (codeFolders.has(name)) params.set('folder',codeFolders.get(name));
+  else if (projectContext) params.set('project',projectContext);
+  const socket = new WebSocket('ws://'+location.host+'/terminal-ws/'+encodeURIComponent(name)+(params.size?'?'+params:''));
   ws = socket;
   socket.binaryType = 'arraybuffer';
   socket.onopen = () => {
@@ -254,7 +262,17 @@ function connect(name = active, force = false, retry = true) {
     if (ws !== socket) return;
     if (typeof e.data !== 'string') {
       if (pending) {pending=false;renderTabs();}
-      term.write(new Uint8Array(e.data));return;
+      const bytes = new Uint8Array(e.data);
+      term.write(bytes);
+      if (lastExecutedCmd && window.TerminalCommandIntel) {
+        const chunkText = ptyDecoder.decode(bytes, { stream: true });
+        const errInfo = window.TerminalCommandIntel.detectErrorAndFix(chunkText, lastExecutedCmd);
+        if (errInfo) {
+          assistant.showError(errInfo);
+          if (el('assistant-panel').hidden) el('assistant-toggle').classList.add('has-alert');
+        }
+      }
+      return;
     }
     const data = JSON.parse(e.data);
     if (TerminalPreferences.receive(data)) return;
@@ -283,7 +301,12 @@ function execute() {
   if (ws?.readyState !== WebSocket.OPEN) return;
   const text = editor.getValue();
   send({type:'input', data:text.replace(/\r?\n/g,'\r')+'\r'});
-  if (text.trim() && history[history.length-1] !== text) history.push(text);
+  if (text.trim()) {
+    lastExecutedCmd = text.trim();
+    if (history[history.length-1] !== text) history.push(text);
+    assistant.onCommandExecuted(lastExecutedCmd);
+  }
+  assistant.updateLiveInput('');
   leavePrompt();
 }
 // Entrega o texto ao shell sem Enter e passa a digitar direto no xterm.
@@ -336,7 +359,11 @@ require(['vs/editor/editor.main'], () => {
     },
     freeInlineCompletions() {}
   });
-  editor.onDidChangeModelContent(() => { term.scrollToBottom(); place(); });
+  editor.onDidChangeModelContent(() => {
+    term.scrollToBottom();
+    place();
+    assistant.updateLiveInput(editor.getValue());
+  });
   m.languages.registerCompletionItemProvider('shell', {provideCompletionItems(model, at) {
     const word = model.getWordUntilPosition(at);
     return {suggestions:[...new Set([...history.slice(-60).reverse(),'ls -lah','git status','git diff','git log','docker ps','docker compose ps','sudo','fc -l','man','pwd','cd','tmux list-sessions'])].map(label => ({label, insertText:label,
@@ -358,6 +385,13 @@ el('add').onclick = () => { el('new').hidden = !el('new').hidden; if (!el('new')
 el('new').onsubmit = e => { e.preventDefault(); connect(el('name').value.trim()); el('new').hidden = true; el('name').value = ''; };
 window.addEventListener('message', e => {
   if (e.source !== parent || e.origin !== 'http://127.0.0.1:8000') return;
+  if (e.data?.type==='tribo:folder' && !projectContext && typeof e.data.path==='string') {
+    const name='code-'+crypto.randomUUID().slice(0,8);
+    codeFolders.set(name,e.data.path);
+    connect(name);
+    e.ports[0]?.postMessage({opened:true});
+    return;
+  }
   if (e.data?.type==='paje:locale') {TerminalI18n.global(e.data.locale,e.data.override);return;}
   if (['paje:autorizar','paje:tema'].includes(e.data?.type)) {if(['dark','light','high-contrast'].includes(e.data.theme))applyTheme(e.data.theme);if(e.data.lang) localizeChrome(e.data.lang);}
   if (e.data?.type === 'paje:autorizar' && !token) { token = e.data.token; connect(); }
@@ -378,6 +412,7 @@ function requestSession() {
   setTimeout(requestSession, 750);
 }
 requestSession();
+if(!projectContext)parent.postMessage({type:'tribo:files-ready'},'http://127.0.0.1:8000');
 
 // O widget pode ser montado na IDE com outro provedor de contexto e de seleção.
 const assistant = new TerminalAssistant(el('assistant-panel'), {
@@ -393,14 +428,34 @@ const assistant = new TerminalAssistant(el('assistant-panel'), {
     } else {
       term.paste(command);term.focus();
     }
+  },
+  onRun(command) {
+    if (atPrompt && editor) {
+      editor.setValue(command);
+      execute();
+    } else {
+      send({type:'input', data:command+'\r'});
+      lastExecutedCmd = command.trim();
+      assistant.onCommandExecuted(lastExecutedCmd);
+      term.focus();
+    }
   }
 });
-el('assistant-toggle').onclick=()=>{
+function openSidePanel(tab) {
   const panel=el('assistant-panel');
-  panel.hidden=!panel.hidden;
+  const toggleSame = !panel.hidden && assistant.activeTab === tab;
+  if (toggleSame) {
+    panel.hidden = true;
+  } else {
+    panel.hidden = false;
+    assistant.switchTab(tab);
+    el('assistant-toggle').classList.remove('has-alert');
+  }
   el('assistant-toggle').setAttribute('aria-expanded',String(!panel.hidden));
   resize();
-};
+}
+el('assistant-toggle').onclick=()=>openSidePanel(assistant.activeTab || 'suggest');
+el('history-toggle').onclick=()=>openSidePanel('history');
 
 // The desktop can expose the same terminal controls in its contextual menu.
 window.addEventListener('message',event=>{

@@ -7,7 +7,8 @@
   <div class="terminal-sessions paje-tab-group"><nav id="tabs" aria-label="Sessões" data-i18n-aria-label="Sessões"></nav><button class="paje-tab-tool" id="add" title="Criar sessão" data-i18n-title="Criar sessão" aria-label="Criar sessão" data-i18n-aria-label="Criar sessão">+</button></div>
   <form id="new" hidden><input class="paje-input" id="name" aria-label="Nome da sessão" data-i18n-aria-label="Nome da sessão" placeholder="Nome da sessão" data-i18n-placeholder="Nome da sessão" maxlength="32" required pattern="[a-zA-Z0-9_-]+"></form>
   <div class="terminal-tools paje-tab-group">
-    <button id="assistant-toggle" type="button" class="paje-tab-tool" aria-expanded="false" aria-label="Assistente" data-i18n-aria-label="Assistente" title="Assistente" data-i18n-title="Assistente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/><path d="M19 3v4m-2-2h4"/></svg></button>
+    <button id="history-toggle" type="button" class="paje-tab-tool" aria-label="Histórico de comandos" title="Histórico de comandos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+    <button id="assistant-toggle" type="button" class="paje-tab-tool" aria-expanded="false" aria-label="Sugestões e Assistente" data-i18n-aria-label="Assistente" title="Sugestões, Correções e Assistente" data-i18n-title="Assistente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/><path d="M19 3v4m-2-2h4"/></svg></button>
     <button class="paje-tab-tool" id="prefs-open" type="button" aria-haspopup="dialog" aria-controls="prefs" aria-label="Preferências do shell" data-i18n-aria-label="Preferências do shell" title="Preferências do shell" data-i18n-title="Preferências do shell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg></button>
   </div>
 </header>
@@ -56,4 +57,4 @@
   </form>
 </dialog>
 <div class="paje-toast-container" id="toasts" role="status" aria-live="polite"></div>
-<script src="vendor/xterm.js"></script><script src="vendor/addon-fit.js"></script><script src="vendor/vs/loader.js"></script><script src="translations.js"></script><script src="i18n.js"></script><script src="preferences.js"></script><script src="assistant.js"></script><script src="terminal.js"></script><script src="dev-reload.js"></script></html>
+<script src="vendor/xterm.js"></script><script src="vendor/addon-fit.js"></script><script src="vendor/vs/loader.js"></script><script src="translations.js"></script><script src="i18n.js"></script><script src="preferences.js"></script><script src="command-intel.js"></script><script src="assistant.js"></script><script src="terminal.js"></script><script src="dev-reload.js"></script></html>
